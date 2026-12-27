@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Моя доска</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Моя доска">
+<meta name="claude:search" content="Моя доска: a simple whiteboard for drawing with mouse, fingers or stylus. It has a board list, pen, marker, eraser, line and circle tools, and hand-drawn buttons in beige and green. Similar to OpenBoard.">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;font:15px system-ui,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #e0a526;outline-offset:2px}
+#menu{display:flex;height:100%;background:#1d2421;color:#eef1ec}
+aside{width:250px;padding:40px 22px;background:#27302c}
+h1{font:600 30px Georgia,serif}
+aside p{margin-top:12px;color:#a9b5ae;line-height:1.5}
+main{flex:1;padding:36px 40px;overflow:auto}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #3a4540;padding-bottom:20px}
+h2{font:600 34px Georgia,serif}
+.primary{background:#e0a526;color:#1d2421;font-weight:600;padding:11px 20px;border-radius:8px}
+#list{display:flex;flex-wrap:wrap;gap:32px;padding-top:32px}
+.card{width:240px;text-align:center}
+.card canvas{display:block;width:240px;height:150px;border-radius:8px;cursor:pointer}
+.card b{display:block;margin-top:10px;overflow-wrap:anywhere}
+.card small{color:#a9b5ae}
+.del{display:block;margin:6px auto;color:#e99a8b;font-size:13px}
+dialog{margin:auto;width:340px;padding:24px;border:0;border-radius:14px;background:#27302c;color:#eef1ec}
+dialog::backdrop{background:#000a}
+#preview{height:150px;border-radius:8px;margin:16px 0}
+label{display:block;margin-bottom:12px}
+input,select{display:block;width:100%;margin-top:4px;padding:9px;background:#1d2421;border:1px solid #48554f;border-radius:6px}
+.row{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+#board{height:100%;position:relative}
+#ink{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.bar{position:absolute;display:flex;gap:6px;padding:6px;background:#c9ccc9;color:#1d2421;border-radius:10px;box-shadow:0 2px 8px #0005}
+#top{top:10px;left:10px;align-items:center}
+#tools{bottom:14px;left:50%;transform:translateX(-50%)}
+.bar button{padding:9px 16px;border-radius:7px}
+.bar button[aria-pressed=true]{background:#fff;font-weight:600}
+#name{padding:0 12px}
+#ring{position:fixed;width:36px;height:36px;border:1px solid #888;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%)}
+:root{--ink:#141413;--paper:#faf9f5;--sand:#e8e6dc;--clay:#d97757;--sage:#cbd3bd}
+#menu,dialog{background:var(--paper);color:var(--ink)}
+aside{background:var(--sand)}
+aside p,.card small{color:#6b6a63}
+header{border-color:var(--sand)}
+.primary{background:var(--ink);color:var(--paper);border-radius:99px}
+input,select{background:#fff;border-color:var(--sand)}
+.card canvas{border:2px solid var(--ink)}
+.del{color:#a8462a}
+.bar{background:var(--paper);border:2px solid var(--ink);border-radius:18px;box-shadow:3px 4px 0 #14141326;align-items:center;white-space:nowrap}
+.bar button{padding:5px;border-radius:12px}
+.bar button[aria-pressed=true]{background:var(--sage)}
+.bar svg{display:block;width:52px;height:52px}
+#name{width:180px;margin:0;border:0;background:none;font:600 18px Georgia,serif}
+#style{bottom:78px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 12px);flex-wrap:wrap;justify-content:center}
+#colors,#swatches{display:flex;gap:6px;align-items:center}
+#swatches button{width:28px;height:28px;border:2px solid var(--ink);border-radius:50%}
+#swatches button[aria-pressed=true]{outline:3px solid var(--clay);outline-offset:1px}
+#style input{width:100px;margin:0;padding:0;accent-color:var(--clay)}
+#style #custom{width:34px;height:30px}
+/* рисованный стиль и iPad */
+:root{--ink:#2B2A26;--paper:#FBF7EE;--sand:#F4EFE4;--sage:#AFC39C;--clay:#6f8a5a;color-scheme:light}
+html{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+input{-webkit-user-select:text;user-select:text}
+input,select{font-size:16px}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#menu{background:var(--sand)}
+aside{background:#D5E0C6}
+.bar,.primary{border:2px solid var(--ink);border-radius:255px 22px 225px 22px/22px 225px 22px 255px;box-shadow:none}
+.primary{background:var(--sage);color:var(--ink)}
+#new{display:flex;align-items:center;gap:8px;padding:4px 18px 4px 6px}
+#new svg{width:44px;height:44px}
+.bar button{padding:0;position:relative;flex:none}
+#zoom{padding:0 10px}
+#tools button[aria-pressed=true]{background:none}
+#tools button[aria-pressed=true]::after{content:"";position:absolute;inset:-2px;pointer-events:none;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 96' fill='none' stroke='%232B2A26' stroke-width='3' stroke-linecap='round'><path d='M52 5C80 3 96 24 93 50C91 78 70 93 45 90C20 89 5 70 6 46C8 22 28 6 62 8'/></svg>") center/contain no-repeat}
+#top{top:calc(10px + env(safe-area-inset-top))}
+#tools{bottom:calc(12px + env(safe-area-inset-bottom))}
+#style{bottom:calc(84px + env(safe-area-inset-bottom))}
+#menu aside,#menu main{padding-top:calc(36px + env(safe-area-inset-top))}
+@media(max-width:560px){aside{display:none}main{padding-left:16px;padding-right:16px}.bar svg{width:42px;height:42px}#tools{gap:0}#name{width:120px}}
+.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+#open{display:flex;align-items:center;gap:8px;padding:4px 18px 4px 6px;background:var(--paper)}
+#open svg{width:44px;height:44px}
+
+.textLayer{
+  position:absolute;
+  text-align:initial;
+  inset:0;
+  overflow:clip;
+  opacity:1;
+  line-height:1;
+  -webkit-text-size-adjust:none;
+     -moz-text-size-adjust:none;
+          text-size-adjust:none;
+  forced-color-adjust:none;
+  transform-origin:0 0;
+  caret-color:CanvasText;
+  z-index:0;
+}
+.textLayer.highlighting{
+    touch-action:none;
+  }
+.textLayer :is(span,br){
+    color:transparent;
+    position:absolute;
+    white-space:pre;
+    cursor:text;
+    transform-origin:0% 0%;
+  }
+.textLayer  > :not(.markedContent),.textLayer .markedContent span:not(.markedContent){
+    z-index:1;
+  }
+.textLayer span.markedContent{
+    top:0;
+    height:0;
+  }
+.textLayer span[role="img"]{
+    -webkit-user-select:none;
+       -moz-user-select:none;
+            user-select:none;
+    cursor:default;
+  }
+.textLayer .highlight{
+    --highlight-bg-color:rgb(180 0 170 / 0.25);
+    --highlight-selected-bg-color:rgb(0 100 0 / 0.25);
+    --highlight-backdrop-filter:none;
+    --highlight-selected-backdrop-filter:none;
+  }
+.textLayer .highlight{
+      --highlight-bg-color:transparent;
+      --highlight-selected-bg-color:transparent;
+      --highlight-backdrop-filter:var(--hcm-highlight-filter);
+      --highlight-selected-backdrop-filter:var(
+        --hcm-highlight-selected-filter
+      );
+  }
+.textLayer .highlight{
+
+    margin:-1px;
+    padding:1px;
+    background-color:var(--highlight-bg-color);
+    -webkit-backdrop-filter:var(--highlight-backdrop-filter);
+            backdrop-filter:var(--highlight-backdrop-filter);
+    border-radius:4px;
+  }
+.textLayer ::-moz-selection{
+    background:rgba(0 0 255 / 0.25);
+    background:color-mix(in srgb, AccentColor, transparent 75%);
+  }
+.textLayer ::selection{
+    background:rgba(0 0 255 / 0.25);
+    background:color-mix(in srgb, AccentColor, transparent 75%);
+  }
+.textLayer br::-moz-selection{
+    background:transparent;
+  }
+.textLayer br::selection{
+    background:transparent;
+  }
+.textLayer .endOfContent{
+    display:block;
+    position:absolute;
+    inset:100% 0 0;
+    z-index:0;
+    cursor:default;
+    -webkit-user-select:none;
+       -moz-user-select:none;
+            user-select:none;
+  }
+.textLayer.selecting .endOfContent{
+    top:0;
+  }
+.textLayer.selecting ~ .annotationLayer section{
+    pointer-events:none;
+  }
+.textLayer.highlighting{
+    cursor:var(--editorFreeHighlight-editing-cursor);
+  }
+.textLayer.highlighting:not(.free) span{
+      cursor:var(--editorHighlight-editing-cursor);
+    }
+.textLayer.highlighting.free span{
+      cursor:var(--editorFreeHighlight-editing-cursor);
+    }
+#board{overflow:hidden}
+#pages{position:absolute;left:0;top:0;transform-origin:0 0}
+.page{position:absolute;left:0;background:#fff;box-shadow:0 0 0 2px #2B2A2633}
+.page canvas{display:block;width:100%;height:100%}
+.textLayer,.textLayer *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.textLayer ::selection{background:#AFC39C88}
+#board.pdf #ink{mix-blend-mode:multiply}
+.bar #copy{padding:6px 12px}
+</style>
+</head>
+<body>
+<section id="menu">
+  <aside><h1>Моя доска</h1><p>Доски хранятся только на этом компьютере, в этом браузере.</p></aside>
+  <main>
+    <header><h2>Доски</h2><span class="actions"><button class="primary" id="open">Открыть файл</button><button class="primary" id="new">+ Новая доска</button></span><input type="file" id="file" accept=".json,application/json,.pdf,application/pdf" hidden></header>
+    <div id="list"></div>
+  </main>
+</section>
+
+<section id="board" hidden>
+  <div id="pages"></div>
+  <canvas id="ink"></canvas>
+  <div class="bar" id="top"><button id="back" title="Домой"></button><input id="name" aria-label="Название доски" maxlength="60" placeholder="Без названия"><button id="undo" title="Отменить (Ctrl+Z)"></button><button id="redo" title="Вернуть (Ctrl+Y)"></button><button id="export" title="Сохранить в файл (Ctrl+S)"></button><button id="zoom" title="Вернуться к началу, 100%"></button></div>
+  <div class="bar" id="style"><span id="colors"><span id="swatches"></span><input type="color" id="custom" title="Свой цвет"></span><input type="range" id="size" min="1" max="60" title="Толщина"><button id="copy" hidden>Копировать</button></div>
+  <div class="bar" id="tools"></div>
+  <div id="ring" hidden></div>
+</section>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h3>Новая доска</h3>
+    <div id="preview"></div>
+    <label>Название<input id="title" placeholder="Без названия" maxlength="60"></label>
+    <label>Узор<select id="pattern"><option value="grid">Клетка</option><option value="dots">Точки</option><option value="lines">Линейка</option><option value="none">Чистый лист</option></select></label>
+    <label>Цвет<select id="color"><option value="#ffffff">Белый</option><option value="#faf3dc">Кремовый</option><option value="#24453a">Школьный зелёный</option><option value="#1c1c1c">Чёрный</option></select></label>
+    <div class="row"><button value="cancel">Отмена</button><button class="primary" value="ok">Создать доску</button></div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const ink = $('ink'), ctx = ink.getContext('2d');
+let db, memory = new Map(), board = null, tool = 'pen', stroke = null;
+
+function note(text) {
+  const n = document.createElement('div');
+  n.textContent = text;
+  n.style.cssText = 'position:fixed;top:45%;left:10%;right:10%;z-index:9;padding:16px;background:#FBF7EE;color:#2B2A26;border:2px solid #2B2A26;border-radius:16px;text-align:center';
+  n.onclick = () => n.remove();
+  document.body.append(n);
+}
+
+// ---------- хранение ----------
+function openDB() {
+  return new Promise((ok, fail) => {
+    const r = indexedDB.open('moya-doska', 2);
+    r.onupgradeneeded = () => {
+      const names = r.result.objectStoreNames;
+      if (!names.contains('boards')) r.result.createObjectStore('boards', { keyPath: 'id' });
+      if (!names.contains('pdfs')) r.result.createObjectStore('pdfs');
+    };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fail(r.error);
+  });
+}
+function run(mode, action, store = 'boards') {
+  return new Promise((ok, fail) => {
+    const t = db.transaction(store, mode);
+    const r = action(t.objectStore(store));
+    t.oncomplete = () => ok(r.result);
+    t.onerror = t.onabort = () => fail(t.error);
+  });
+}
+const all = async () => db ? run('readonly', s => s.getAll()) : [...memory.values()];
+const save = async b => {
+  if (!db) return memory.set(b.id, b);
+  try { await run('readwrite', s => s.put(b)); }
+  catch { note('Не удалось сохранить доску. Проверьте место на диске.'); }
+};
+const pdfMemory = new Map();
+const putPdf = async (id, buf) => db ? run('readwrite', s => s.put(buf, id), 'pdfs') : pdfMemory.set(id, buf);
+const getPdf = async id => db ? run('readonly', s => s.get(id), 'pdfs') : pdfMemory.get(id);
+const remove = async id => {
+  if (!db) return memory.delete(id);
+  await run('readwrite', s => s.delete(id), 'pdfs');
+  await run('readwrite', s => s.delete(id));
+};
+
+// ---------- фон и рисование ----------
+const isDark = c => c === '#24453a' || c === '#1c1c1c';
+function paintBg(el, pattern, color) {
+  const l = isDark(color) ? '#ffffff30' : '#3c5a8c30';
+  const h = `linear-gradient(${l} 1px, transparent 1px)`;
+  const v = `linear-gradient(90deg, ${l} 1px, transparent 1px)`;
+  const images = {
+    grid: `${h}, ${v}`,
+    lines: h,
+    dots: `radial-gradient(${isDark(color) ? '#fff6' : '#0004'} 1.5px, transparent 2px)`,
+    none: 'none'
+  };
+  el.style.backgroundColor = color;
+  el.style.backgroundImage = images[pattern];
+  el.style.backgroundSize = '36px 36px';
+}
+const CELL = 36;
+const view = () => board.view ??= { x: 0, y: 0, k: 1 };
+function draw(c, s, from = 0) {
+  const p = s.points, w = s.width ?? (s.tool === 'eraser' ? 36 : 3);
+  const [a, b = a] = p;
+  c.save();
+  c.globalCompositeOperation = s.tool === 'eraser' ? 'destination-out' : 'source-over';
+  c.globalAlpha = s.tool === 'marker' ? .35 : 1;
+  c.strokeStyle = s.color;
+  c.lineWidth = w;
+  c.lineCap = c.lineJoin = 'round';
+  if (s.tool === 'hl') { // выделение текста: пары углов прямоугольников
+    c.globalAlpha = .4; c.fillStyle = s.color; c.beginPath();
+    for (let i = 0; i + 1 < p.length; i += 2) c.rect(p[i][0], p[i][1], p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+    c.fill(); c.restore(); return;
+  }
+  c.beginPath();
+  if (s.tool === 'circle') c.arc(a[0], a[1], Math.hypot(b[0] - a[0], b[1] - a[1]), 0, 2 * Math.PI);
+  else if (a[2] != null && p.length > 1) { // нажим пера
+    for (let i = Math.max(from, 1); i < p.length; i++) {
+      c.beginPath();
+      c.lineWidth = w * (.3 + 1.4 * p[i][2]);
+      c.moveTo(p[i - 1][0], p[i - 1][1]);
+      c.lineTo(p[i][0], p[i][1]);
+      c.stroke();
+    }
+    c.beginPath();
+  } else {
+    c.moveTo(p[from][0], p[from][1]);
+    for (let i = from; i < p.length; i++) c.lineTo(p[i][0], p[i][1]);
+  }
+  c.stroke();
+  c.restore();
+}
+function redraw() {
+  const d = devicePixelRatio, { x, y, k } = view();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ink.width, ink.height);
+  ctx.setTransform(d * k, 0, 0, d * k, d * x, d * y);
+  board.strokes.forEach(s => draw(ctx, s));
+  let step = CELL * k;
+  while (step < 18) step *= 2;
+  const o = board.pattern === 'dots' ? step / 2 : 0;
+  $('board').style.backgroundSize = `${step}px ${step}px`;
+  $('board').style.backgroundPosition = `${x - o}px ${y - o}px`;
+  $('zoom').textContent = Math.round(k * 100) + '%';
+  showPages();
+}
+function resize() {
+  if (!board) return;
+  ink.width = innerWidth * devicePixelRatio;
+  ink.height = innerHeight * devicePixelRatio;
+  redraw();
+}
+
+// ---------- меню ----------
+function thumbnail(b) {
+  const layer = document.createElement('canvas');
+  layer.width = 480; layer.height = 300;
+  const c = layer.getContext('2d');
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const s of b.strokes) {
+    if (s.tool === 'eraser') continue;
+    const [a, z = a] = s.points;
+    const r = s.tool === 'circle' ? Math.hypot(z[0] - a[0], z[1] - a[1]) : 0;
+    for (const [x, y] of r ? [[a[0] - r, a[1] - r], [a[0] + r, a[1] + r]] : s.points) {
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+  }
+  if (x1 >= x0) {
+    const k = Math.min(1, 440 / (x1 - x0), 260 / (y1 - y0));
+    c.setTransform(k, 0, 0, k, 240 - k * (x0 + x1) / 2, 150 - k * (y0 + y1) / 2);
+    b.strokes.forEach(s => draw(c, s));
+  }
+  const out = document.createElement('canvas');
+  out.width = 480; out.height = 300;
+  const o = out.getContext('2d');
+  o.fillStyle = b.color;
+  o.fillRect(0, 0, 480, 300);
+  if (b.hasPdf) { o.fillStyle = '#fff'; o.fillRect(140, 20, 200, 260); o.fillStyle = '#6f8a5a'; o.font = '600 48px Georgia'; o.textAlign = 'center'; o.fillText('PDF', 240, 165); o.globalCompositeOperation = 'multiply'; }
+  o.drawImage(layer, 0, 0);
+  return out;
+}
+async function showMenu() {
+  board = stroke = null;
+  $('board').hidden = true;
+  $('menu').hidden = false;
+  const boards = (await all()).sort((a, b) => b.updated - a.updated);
+  $('list').textContent = boards.length ? '' : 'Досок пока нет. Нажмите «Новая доска».';
+  for (const b of boards) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const pic = thumbnail(b);
+    pic.tabIndex = 0;
+    pic.onclick = () => openBoard(b);
+    pic.onkeydown = e => { if (e.key === 'Enter') openBoard(b); };
+    const title = document.createElement('b');
+    title.textContent = b.title;
+    const date = document.createElement('small');
+    date.textContent = new Date(b.updated).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = 'Удалить';
+    del.onclick = async () => {
+      if (del.textContent === 'Удалить') { del.textContent = 'Точно удалить?'; return; }
+      await remove(b.id);
+      showMenu();
+    };
+    del.onblur = () => del.textContent = 'Удалить';
+    card.append(pic, title, date, del);
+    $('list').append(card);
+  }
+}
+function openBoard(b) {
+  board = b;
+  $('menu').hidden = true;
+  $('board').hidden = false;
+  $('name').value = b.title === 'Без названия' ? '' : b.title;
+  paintBg($('board'), b.pattern, b.color);
+  setTool('pen');
+  redo = [];
+  $('board').classList.toggle('pdf', !!b.hasPdf);
+  $('tools').querySelector('[data-t=text]').hidden = !b.hasPdf;
+  resize();
+  loadPdf(b).catch(() => note('Не удалось показать PDF.'));
+}
+
+// ---------- новая доска ----------
+const preview = () => paintBg($('preview'), $('pattern').value, $('color').value);
+$('new').onclick = () => {
+  $('title').value = '';
+  $('dlg').returnValue = '';
+  preview();
+  $('dlg').showModal();
+};
+$('pattern').onchange = $('color').onchange = preview;
+$('title').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); $('dlg').close('ok'); }
+};
+$('dlg').onclose = async () => {
+  if ($('dlg').returnValue !== 'ok') return;
+  const b = {
+    id: Date.now(), updated: Date.now(),
+    title: $('title').value.trim() || 'Без названия',
+    pattern: $('pattern').value, color: $('color').value,
+    w: innerWidth, h: innerHeight, strokes: []
+  };
+  await save(b);
+  openBoard(b);
+};
+
+// ---------- инструменты ----------
+const p = (d, f = 'none', w = 3.2, c = '#2B2A26') => `<path d="${d}" fill="${f}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const C = '#FBF7EE', S = '#AFC39C';
+const BLOBS = ['M14 30C20 12 46 8 66 14C86 20 90 44 82 64C74 84 50 90 32 82C12 74 8 50 14 30Z', 'M20 18C38 8 68 10 80 28C92 46 86 72 66 82C46 92 20 84 12 64C4 44 6 26 20 18Z'];
+const ICONS = {
+  home: p('M27 45C26.5 55 27.5 66 28 74C41 73 55 75.5 69 73C68.5 63 69.5 54 69 44', C) + p('M18 49C28 40 39 29 48.5 22C57 30 68 39 79 48') + p('M42 73.5C42.5 66 41 59 44 57C48 55.5 54 56 55 59C55.5 64 55 69 55.5 73.5', S),
+  pen: p('M27 70C29 63 30 58 33 54C43 43 53 33 63 23C68 21 75 28 73 33C63 44 53 54 42 64C37 67 32 68 27 70Z', C) + p('M56 30C60 32 64 36 66 40M33 55C37 56 41 60 42 63.5') + p('M24 79C36 74 44 83 56 78C62 75 68 77 73 74', 'none', 2.4),
+  marker: p('M24 79C40 77 57 80 73 76', 'none', 9, S) + p('M38 56L60 25C64 22 76 31 74 36L52 65C47 66 40 60 38 56Z', S) + p('M38 56C34 60 33 66 31 69C36 71 43 72 46 68C48 66 50 66 52 65', C),
+  eraser: p('M22 58C31 47 41 36 50 27C54 25 74 42 73 47C65 56 56 66 48 73C42 74 36 75 33 72C29 68 22 63 22 58Z', C) + p('M22 58C26.5 53 31.5 48 36 43C44 49.5 52 56 60 62C56 66 52 70 48 73C42 74 36 75 33 72C29 68 22 63 22 58Z', S) + p('M50 78C58 76 66 79 76 76'),
+  line: p('M29 68C40 58 55 42 67 29') + p('M27 63C34 62 36 72 29 75C22 77 19 66 27 63Z', C) + p('M68 20C76 19 78 31 70 32C62 33 61 22 68 20Z', S),
+  circle: p('M49 22C66 21 76 34 74 49C73 65 61 75 46 73C31 72 22 60 23 46C24 32 35 23 53 23.5', C) + p('M48 47C49 46 50 48 48.5 48.5', 'none', 5),
+  hand: p('M35 56C34 46 33 36 34 31C36 27 41 28 42 32L43 46C43 38 42 27 44 23C46 20 51 21 51.5 25L52 46C53 38 53 30 55 27C57 24 61 26 61 30L61 48C63 42 64 37 67 36C70 35.5 72 38 71 42C70 52 70 62 65 69C58 78 43 77 37 71C32 65 27 59 24 52C23 47 28 45 31 49C33 52 34 54 35 56Z', C),
+  magnet: p('M29 24L41 25C41 34 40 43 41 49C43 57 54 57 56 49C57 42 56 33 56 25L69 24C69 34 71 45 68 54C64 69 53 72 47 72C36 71 28 63 28 50C27 41 29 32 29 24Z', C) + p('M29 24L41 25L41 36L28.5 35Z', S) + p('M56 25L69 24L69.5 35L56 36Z', S) + p('M35 17L33 12M48 17L48.5 11M62 16L65 12', 'none', 2.4),
+  text: p('M24 52C40 50 58 53 72 50', 'none', 10, S) + p('M38 26C43 25 46 28 48 31C50 28 53 25 58 26M48 31L48 67M38 71C43 72 46 69 48 67C50 69 53 72 58 71'),
+  plus: p('M24 28C40 25 58 27 73 26C75 40 72 57 74 70C58 73 41 70 25 72C23 58 26 43 24 28Z', C) + p('M49 38C48 46 49 52 48.5 61M37 50C45 49 53 50 61 48.5')
+};
+const NAMES = { pen: 'Перо (P)', marker: 'Маркер (M)', eraser: 'Ластик (E)', line: 'Прямая (L)', circle: 'Круг (C)', hand: 'Рука (H)', text: 'Выделить текст (T)' };
+const KEYS = { KeyP: 'pen', KeyM: 'marker', KeyE: 'eraser', KeyL: 'line', KeyC: 'circle', KeyH: 'hand', KeyT: 'text' };
+const cfg = { text: { color: '#f2c94c', width: 1 }, pen: { color: '', width: 3 }, marker: { color: '#f2c94c', width: 20 }, eraser: { width: 36 }, line: { color: '', width: 3 }, circle: { color: '', width: 3 } };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('doska-cfg'))); } catch {}
+const persist = () => { try { localStorage.setItem('doska-cfg', JSON.stringify(cfg)); } catch {} };
+let magnet = false, space = false, pan = null, base = null;
+
+function button(parent, html, title, onclick) {
+  const b = document.createElement('button');
+  b.innerHTML = html; b.title = title; b.onclick = onclick;
+  parent.append(b);
+  return b;
+}
+const svg = n => {
+  const i = Object.keys(ICONS).indexOf(n) % 2;
+  return `<svg viewBox="0 0 96 96"><path d="${BLOBS[i]}" fill="${i ? '#EDE0C6' : '#D5E0C6'}"/>${ICONS[n]}</svg>`;
+};
+$('new').innerHTML = svg('plus') + '<span>Новая доска</span>';
+for (const t in NAMES) button($('tools'), svg(t), NAMES[t], () => setTool(t)).dataset.t = t;
+const mg = button($('tools'), svg('magnet'), 'Магнит (G)', () => { magnet = !magnet; mg.setAttribute('aria-pressed', magnet); });
+for (const color of ['', '#d97757', '#3f6fb5', '#5f7d4f', '#f2c94c', '#ffffff']) {
+  const b = button($('swatches'), '', color || 'Чернила', () => { cfg[tool].color = color; persist(); showStyle(); if (tool === 'text') highlight(); });
+  if (!color) b.id = 'auto';
+  b.dataset.c = color;
+  b.style.background = color || 'linear-gradient(135deg,#141413 50%,#fff 50%)';
+}
+function showStyle() {
+  const c = cfg[tool];
+  $('style').hidden = !c;
+  if (!c) return;
+  $('colors').hidden = tool === 'eraser';
+  $('size').hidden = $('custom').hidden = false;
+  $('size').hidden = tool === 'text';
+  $('copy').hidden = tool !== 'text';
+  $('auto').hidden = tool === 'text';
+  $('size').value = c.width;
+  for (const b of $('swatches').children) b.setAttribute('aria-pressed', b.dataset.c === c.color);
+}
+function setTool(t) {
+  if (t === 'text' && !board?.hasPdf) return;
+  getSelection().removeAllRanges();
+  ink.style.pointerEvents = t === 'text' ? 'none' : '';
+  tool = t;
+  for (const b of $('tools').querySelectorAll('[data-t]')) b.setAttribute('aria-pressed', b.dataset.t === t);
+  $('ring').hidden = true;
+  showStyle();
+}
+$('size').oninput = () => { cfg[tool].width = +$('size').value; persist(); };
+$('custom').oninput = () => { cfg[tool].color = $('custom').value; persist(); showStyle(); };
+$('back').innerHTML = svg('home');
+$('back').onclick = async () => { await save(board); showMenu(); };
+$('zoom').onclick = () => { board.view = board.hasPdf ? fitView() : { x: 0, y: 0, k: 1 }; redraw(); };
+$('name').oninput = () => {
+  board.title = $('name').value.trim() || 'Без названия';
+  board.updated = Date.now();
+  save(board);
+};
+$('name').onkeydown = e => { if (e.key === 'Enter') $('name').blur(); };
+
+const typing = () => document.activeElement === $('name');
+addEventListener('keydown', e => {
+  if (!board || typing() || e.ctrlKey || e.metaKey) return;
+  if (e.code === 'Space') { space = true; e.preventDefault(); }
+  if (e.code === 'KeyG') mg.click();
+  if (KEYS[e.code]) setTool(KEYS[e.code]);
+});
+addEventListener('keyup', e => { if (e.code === 'Space') space = false; });
+addEventListener('blur', () => space = false);
+
+const world = e => { const { x, y, k } = view(); return [(e.clientX - x) / k, (e.clientY - y) / k]; };
+const snap = p => magnet ? p.map(v => Math.round(v / CELL) * CELL) : p;
+const isShape = t => t === 'line' || t === 'circle';
+function endPoint(e) {
+  let [x, y] = snap(world(e));
+  const [ax, ay] = stroke.points[0];
+  if (stroke.tool === 'line' && (magnet || e.shiftKey)) {
+    const dx = Math.abs(x - ax), dy = Math.abs(y - ay);
+    if (e.shiftKey ? dx > dy : dy < dx * .18) y = ay;
+    else if (e.shiftKey || dx < dy * .18) x = ax;
+  }
+  return [x, y];
+}
+const penPoint = e => e.pointerType === 'pen' && stroke.tool === 'pen' ? [...world(e), e.pressure] : world(e);
+function live() { // фигуры и маркер: копия холста + текущий штрих
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ink.width, ink.height);
+  ctx.drawImage(base, 0, 0);
+  ctx.restore();
+  draw(ctx, stroke);
+}
+function moveRing(e) {
+  const r = $('ring');
+  r.hidden = tool !== 'eraser';
+  r.style.width = r.style.height = cfg.eraser.width * view().k + 'px';
+  r.style.left = e.clientX + 'px';
+  r.style.top = e.clientY + 'px';
+}
+const touches = new Map();
+let penSeen = false, gesture = null;
+function cancelStroke() {
+  if (!stroke) return;
+  board.strokes.splice(board.strokes.indexOf(stroke), 1);
+  stroke = base = null;
+  redraw();
+}
+function pinch() {
+  const [a, b] = [...touches.values()];
+  return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) };
+}
+function zoomAt(x, y, factor) {
+  const v = view();
+  const k = Math.min(6, Math.max(.1, v.k * factor));
+  v.x = x - (x - v.x) * k / v.k;
+  v.y = y - (y - v.y) * k / v.k;
+  v.k = k;
+  redraw();
+}
+ink.onpointerdown = e => {
+  if (e.pointerType === 'pen') { // ладонь не мешает стилусу
+    penSeen = true;
+    if (stroke?.touch) cancelStroke();
+    pan = gesture = null;
+    touches.clear();
+  }
+  if (e.pointerType === 'touch') {
+    if (stroke && !stroke.touch) return;
+    touches.set(e.pointerId, e);
+    ink.setPointerCapture(e.pointerId);
+    if (touches.size === 2) { cancelStroke(); pan = null; gesture = pinch(); return; }
+    if (touches.size > 2) return;
+    if (penSeen) { pan = { id: e.pointerId, x: e.clientX - view().x, y: e.clientY - view().y }; return; }
+  }
+  if (stroke || pan) return;
+  document.activeElement.blur();
+  ink.setPointerCapture(e.pointerId);
+  if (e.button === 1 || e.button === 2 || tool === 'hand' || space) {
+    e.preventDefault();
+    pan = { id: e.pointerId, x: e.clientX - view().x, y: e.clientY - view().y };
+    return;
+  }
+  const t = e.buttons & 32 ? 'eraser' : tool; // обратный конец стилуса
+  const c = cfg[t];
+  stroke = { id: e.pointerId, tool: t, width: c.width, color: c.color || (isDark(board.color) ? '#ffffff' : '#141413') };
+  stroke.points = [isShape(t) ? snap(world(e)) : penPoint(e)];
+  if (isShape(t) || t === 'marker') {
+    base = document.createElement('canvas');
+    base.width = ink.width; base.height = ink.height;
+    base.getContext('2d').drawImage(ink, 0, 0);
+  }
+  if (e.pointerType === 'touch') stroke.touch = true;
+  board.strokes.push(stroke);
+  if (!isShape(t)) draw(ctx, stroke);
+  moveRing(e);
+};
+ink.onpointermove = e => {
+  if (e.pointerType === 'touch') {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, e);
+    if (gesture && touches.size > 1) {
+      const g = pinch(), v = view();
+      v.x += g.x - gesture.x;
+      v.y += g.y - gesture.y;
+      zoomAt(g.x, g.y, g.d / gesture.d);
+      gesture = g;
+      return;
+    }
+  }
+  moveRing(e);
+  if (pan?.id === e.pointerId) {
+    view().x = e.clientX - pan.x;
+    view().y = e.clientY - pan.y;
+    redraw();
+    return;
+  }
+  if (stroke?.id !== e.pointerId) return;
+  if (isShape(stroke.tool)) { stroke.points[1] = endPoint(e); live(); return; }
+  const from = stroke.points.length - 1;
+  const events = e.getCoalescedEvents?.() ?? [];
+  (events.length ? events : [e]).forEach(ev => stroke.points.push(penPoint(ev)));
+  if (stroke.tool === 'marker') live(); else draw(ctx, stroke, from);
+};
+ink.onpointerup = ink.onpointercancel = e => {
+  if (touches.delete(e.pointerId) && gesture) {
+    if (touches.size < 2) { gesture = null; save(board); }
+    return;
+  }
+  if (pan?.id === e.pointerId) { pan = null; save(board); return; }
+  if (stroke?.id !== e.pointerId) return;
+  if (isShape(stroke.tool) && stroke.points.length < 2) board.strokes.pop();
+  delete stroke.touch;
+  stroke = base = null;
+  redo = [];
+  board.updated = Date.now();
+  save(board);
+};
+ink.onpointerleave = () => $('ring').hidden = true;
+ink.oncontextmenu = e => e.preventDefault();
+$('board').addEventListener('wheel', e => {
+  e.preventDefault();
+  if (stroke || pan) return;
+  if (board.hasPdf && !e.ctrlKey && !e.metaKey) { // PDF листается, с Ctrl масштаб
+    view().x -= e.deltaX; view().y -= e.deltaY; redraw(); return;
+  }
+  zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * .0015));
+}, { passive: false });
+addEventListener('resize', resize);
+for (const t of ['touchstart', 'touchmove']) ink.addEventListener(t, e => e.preventDefault(), { passive: false });
+addEventListener('gesturestart', e => e.preventDefault());
+
+// ---------- сохранение в файл и открытие ----------
+ICONS.save = p('M25 28C36 26 50 27 63 25C67 29 71 33 73 37C72 48 73 60 71 71C58 73 40 70 26 73C24 60 26 42 25 28Z', C) + p('M36 28C35 33 36 39 37 43C44 42 52 44 59 42C60 37 59 31 60 27', S) + p('M35 71C35 64 34 58 37 55C45 53 54 56 61 54C63 58 62 65 62 70', C);
+ICONS.open = p('M23 34C27 30 37 30 42 33C44 35 45 38 48 38C57 37 66 38 72 39C73 50 71 60 72 70C57 72 40 70 25 72C23 60 24 47 23 34Z', S) + p('M25 71C28 63 30 55 34 49C47 47 63 50 79 48C76 56 74 64 72 70', C);
+$('export').innerHTML = svg('save');
+$('open').innerHTML = svg('open') + '<span>Открыть файл / PDF</span>';
+$('export').onclick = async () => {
+  const { id, ...data } = board;
+  if (board.hasPdf) data.pdf = toB64(await getPdf(id));
+  const name = board.title.replace(/[\\/:*?"<>|]/g, '_') + '.doska.json';
+  const file = new File([JSON.stringify({ app: 'moya-doska', version: 1, board: data })], name, { type: 'application/json' });
+  const ipad = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+  if (ipad && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (err) { if (err.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+addEventListener('keydown', e => {
+  if (board && (e.ctrlKey || e.metaKey) && e.code === 'KeyS') { e.preventDefault(); $('export').click(); }
+});
+function parseBoard(text) {
+  const d = JSON.parse(text), b = d.board, num = Number.isFinite;
+  const hex = c => /^#[0-9a-f]{6}$/i.test(c);
+  const ok = d.app === 'moya-doska' && hex(b.color) && ['grid', 'dots', 'lines', 'none'].includes(b.pattern)
+    && Array.isArray(b.strokes) && b.strokes.every(s => ['pen', 'marker', 'eraser', 'line', 'circle', 'hl'].includes(s.tool)
+      && Array.isArray(s.points) && s.points.length && s.points.every(q => num(q[0]) && num(q[1])));
+  if (!ok) throw new Error('не файл доски');
+  const v = b.view;
+  return {
+    id: Date.now(), updated: Date.now(),
+    title: String(b.title || 'Без названия').slice(0, 60),
+    pattern: b.pattern, color: b.color, strokes: b.strokes,
+    ...(typeof b.pdf === 'string' && { hasPdf: true, pdfData: b.pdf }),
+    w: num(b.w) ? b.w : innerWidth, h: num(b.h) ? b.h : innerHeight,
+    view: v && num(v.x) && num(v.y) && v.k > 0 ? v : { x: 0, y: 0, k: 1 }
+  };
+}
+$('open').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  $('file').value = '';
+  if (!f) return;
+  if (/\.pdf$/i.test(f.name)) { try { await addPdf(f); } catch { note('Не удалось открыть этот PDF.'); } return; }
+  let b;
+  try { b = parseBoard(await f.text()); }
+  catch { note('Это не файл доски или он повреждён.'); return; }
+  if (b.pdfData) { await putPdf(b.id, fromB64(b.pdfData)); delete b.pdfData; }
+  await save(b);
+  showMenu();
+};
+
+// ---------- отмена и возврат ----------
+let redo = [];
+function changed() { board.updated = Date.now(); redraw(); save(board); }
+function undoStep() { if (board && !stroke && board.strokes.length) { redo.push(board.strokes.pop()); changed(); } }
+function redoStep() { if (board && !stroke && redo.length) { board.strokes.push(redo.pop()); changed(); } }
+const arrow = p('M34 34C45 27 63 28 69 41C75 56 64 71 43 70') + p('M45 22L31 35L46 45');
+ICONS.undo = arrow;
+ICONS.redo = `<g transform="translate(96 0) scale(-1 1)">${arrow}</g>`;
+$('undo').innerHTML = svg('undo');
+$('redo').innerHTML = svg('redo');
+$('undo').onclick = undoStep;
+$('redo').onclick = redoStep;
+addEventListener('keydown', e => {
+  if (!board || typing() || !(e.ctrlKey || e.metaKey)) return;
+  if (e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? redoStep() : undoStep(); }
+  if (e.code === 'KeyY') { e.preventDefault(); redoStep(); }
+});
+
+// ---------- PDF ----------
+const W = 800, GAP = 24;
+let pdfjs, doc = null, pages = [], token = 0;
+async function getPdfjs() {
+  if (!pdfjs) {
+    pdfjs = await import('./pdf.js');
+    pdfjs.GlobalWorkerOptions.workerSrc = './pdf-worker.js';
+  }
+  return pdfjs;
+}
+const openPdf = async buf => (await getPdfjs()).getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise;
+function fitView() {
+  const k = Math.min(1, (innerWidth - 32) / W);
+  return { x: (innerWidth - W * k) / 2, y: 80, k };
+}
+async function addPdf(f) {
+  const buf = await f.arrayBuffer();
+  (await openPdf(buf)).destroy(); // проверка, что файл читается
+  const b = { id: Date.now(), updated: Date.now(), title: f.name.replace(/\.pdf$/i, '').slice(0, 60), pattern: 'none', color: '#f4efe4', hasPdf: true, w: innerWidth, h: innerHeight, view: fitView(), strokes: [] };
+  await putPdf(b.id, buf);
+  await save(b);
+  openBoard(b);
+}
+async function loadPdf(b) {
+  const my = ++token;
+  doc?.destroy();
+  doc = null; pages = [];
+  $('pages').textContent = '';
+  if (!b.hasPdf) return;
+  const d = await openPdf(await getPdf(b.id));
+  if (my !== token) return d.destroy();
+  doc = d;
+  let y = 0;
+  for (let i = 1; i <= d.numPages; i++) {
+    const page = await d.getPage(i);
+    if (my !== token) return;
+    const vp = page.getViewport({ scale: 1 }), scale = W / vp.width, h = vp.height * scale;
+    const el = document.createElement('div');
+    el.className = 'page';
+    el.style.cssText = `top:${y}px;width:${W}px;height:${h}px;--scale-factor:${scale}`;
+    $('pages').append(el);
+    pages.push({ page, el, y, h, scale, q: 0 });
+    y += h + GAP;
+    if (i < 3) showPages();
+  }
+  showPages();
+}
+function showPages() { // рисуем только страницы рядом с экраном, чтобы хватало памяти
+  if (!board) return;
+  const { x, y, k } = view();
+  $('pages').style.transform = `translate(${x}px,${y}px) scale(${k})`;
+  const top = -y / k, bottom = (innerHeight - y) / k;
+  for (const pg of pages) {
+    const near = pg.y + pg.h > top - 200 && pg.y < bottom + 200;
+    const q = near ? Math.min(3, Math.ceil(k * devicePixelRatio)) : 0;
+    if (q === pg.q) continue;
+    pg.q = q;
+    if (q) renderPage(pg, q).catch(() => {});
+    else { pg.task?.cancel(); pg.el.textContent = ''; pg.text = null; }
+  }
+}
+async function renderPage(pg, q) {
+  pg.task?.cancel();
+  const vp = pg.page.getViewport({ scale: pg.scale * q });
+  const c = document.createElement('canvas');
+  c.width = vp.width; c.height = vp.height;
+  pg.task = pg.page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+  await pg.task.promise;
+  if (pg.q !== q) return;
+  pg.el.querySelector('canvas')?.remove();
+  pg.el.prepend(c);
+  if (!pg.text) {
+    pg.text = document.createElement('div');
+    pg.text.className = 'textLayer';
+    pg.el.append(pg.text);
+    await new pdfjs.TextLayer({ textContentSource: pg.page.streamTextContent(), container: pg.text, viewport: pg.page.getViewport({ scale: pg.scale }) }).render();
+  }
+}
+function highlight() {
+  const sel = getSelection();
+  if (!board?.hasPdf || sel.isCollapsed) return;
+  const { x, y, k } = view(), points = [];
+  for (let i = 0; i < sel.rangeCount; i++) {
+    for (const r of sel.getRangeAt(i).getClientRects()) {
+      if (r.width < 1 || r.height / k > 90) continue;
+      points.push([(r.left - x) / k, (r.top - y) / k], [(r.right - x) / k, (r.bottom - y) / k]);
+    }
+  }
+  sel.removeAllRanges();
+  if (!points.length) return;
+  board.strokes.push({ tool: 'hl', color: cfg.text.color, width: 1, points });
+  redo = [];
+  changed();
+}
+for (const t of ['pointerdown', 'mousedown']) $('style').addEventListener(t, e => { if (tool === 'text') e.preventDefault(); });
+$('copy').onclick = () => {
+  const text = getSelection().toString();
+  if (!text) return note('Сначала выделите текст.');
+  navigator.clipboard.writeText(text).catch(() => document.execCommand('copy'));
+};
+const toB64 = buf => {
+  const a = new Uint8Array(buf);
+  let t = '';
+  for (let i = 0; i < a.length; i += 32768) t += String.fromCharCode(...a.subarray(i, i + 32768));
+  return btoa(t);
+};
+const fromB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer;
+
+openDB().then(d => db = d)
+  .catch(() => note('Браузер не даёт сохранять данные: доски пропадут после закрытия.'))
+  .finally(showMenu);
+</script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
